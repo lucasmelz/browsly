@@ -90,13 +90,17 @@ const requirements = [
   },
   {
     type: "Platform",
-    description: "Desktop platforms only (Windows, macOS, Linux).",
+    description: "Desktop only: Windows 10/11, macOS 13+, Linux, or ChromeOS on Chromebook Plus.",
   },
-  
   {
     type: "Hardware",
     description:
-      "Requires a microphone, minimum pf 22 GB free disk space and 4+ GB VRAM.",
+      "A microphone. Summarizing also needs at least 22 GB of free disk space on the volume holding your Chrome profile, plus a GPU with more than 4 GB of VRAM or a CPU with 16 GB of RAM and 4+ cores.",
+  },
+  {
+    type: "Network",
+    description:
+      "An unmetered connection for the one-time download of Chrome's built-in summarization model.",
   },
 ];
 

@@ -12,6 +12,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown, FileText } from "lucide-react";
 import { useState } from "react";
 import pdfToText from "react-pdftotext";
+import { splitTextIntoChunks } from "@/utils/split-text";
 
 export const Route = createFileRoute("/summarize-pdf")({
   component: RouteComponent,
@@ -28,16 +29,19 @@ const requirements = [
   },
   {
     type: "Platform",
-    description: "Desktop platforms only (Windows, macOS, Linux).",
+    description: "Desktop only: Windows 10/11, macOS 13+, Linux, or ChromeOS on Chromebook Plus.",
   },
   {
     type: "Hardware",
     description:
-      "Requires a microphone, minimum pf 22 GB free disk space and 4+ GB VRAM.",
+      "At least 22 GB of free disk space on the volume holding your Chrome profile, plus a GPU with more than 4 GB of VRAM or a CPU with 16 GB of RAM and 4+ cores.",
+  },
+  {
+    type: "Network",
+    description:
+      "An unmetered connection for the one-time download of Chrome's built-in summarization model.",
   },
 ];
-
-const CHUNK_SIZE = 11640; // Maximum characters per chunk
 
 function RouteComponent() {
   const [extractedText, setExtractedText] = useState<string>("");
@@ -96,41 +100,6 @@ function RouteComponent() {
       return false;
     }
   }
-
-  function splitTextIntoChunks(text: string): string[] {
-    const chunks: string[] = [];
-    let currentIndex = 0;
-
-    while (currentIndex < text.length) {
-      let endIndex = currentIndex + CHUNK_SIZE;
-      
-      // If we're not at the end of the text, try to find a good breaking point
-      if (endIndex < text.length) {
-        // Look for sentence endings within the last 200 characters of the chunk
-        const searchStart = Math.max(endIndex - 200, currentIndex);
-        const chunkText = text.substring(searchStart, endIndex);
-        const sentenceEndings = /[.!?]\s+/g;
-        let lastMatch;
-        let match;
-        
-        while ((match = sentenceEndings.exec(chunkText)) !== null) {
-          lastMatch = match;
-        }
-        
-        if (lastMatch) {
-          endIndex = searchStart + lastMatch.index + lastMatch[0].length;
-        }
-      }
-      
-      chunks.push(text.substring(currentIndex, endIndex).trim());
-      currentIndex = endIndex;
-    }
-
-    // console.log(chunks);
-
-    return chunks.filter(chunk => chunk.length > 0);
-  }
-
 
   async function summarizeChunk(
     chunk: string, 

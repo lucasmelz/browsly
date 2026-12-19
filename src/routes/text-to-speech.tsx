@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import Progress from "@/components/Progress";
 import { RequirementsTooltip } from "@/components/RequirementsTooltip";
+import { createAiWorker, type AiWorker } from "@/lib/ai/client";
 
 export const Route = createFileRoute("/text-to-speech")({
   component: RouteComponent,
@@ -41,7 +42,7 @@ const requirements = [
   {
     type: "Network",
     description:
-      "A stable internet connection is required to download the AI model (Xenova/speecht5_tts, approx. 250MB) when the model-based synthesis is selected.",
+      "A stable internet connection is required to download the AI model (Xenova/speecht5_tts, approx. 560 MB) when the model-based synthesis is selected.",
   },
   {
     type: "API/Model",
@@ -66,22 +67,17 @@ function RouteComponent() {
   const [selectedLanguage, setSelectedLanguage] = useState<string>("en-US");
 
   // Model state
-  const [modelStatus, setModelStatus] = useState("unloaded");
-  const [progress, setProgress] = useState({
-    files: {} as Record<string, { loaded: number; total: number }>,
-    totalLoaded: 0,
-    totalSize: 0,
-    percentage: 0,
-    currentFile: "",
-    status: "",
-    model: "",
-  });
+  const [modelStatus, setModelStatus] = useState<
+    "unloaded" | "loading" | "ready"
+  >("unloaded");
+  const [progress, setProgress] = useState({ message: "", percentage: 0 });
+  const [modelError, setModelError] = useState<string | null>(null);
 
   
   const [audioData, setAudioData] = useState<Float32Array | null>(null);
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const worker = useRef<Worker | null>(null);
+  const worker = useRef<AiWorker<"text-to-speech"> | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
 
   useEffect(() => {
@@ -97,67 +93,39 @@ function RouteComponent() {
     window.speechSynthesis.onvoiceschanged = loadVoices;
     loadVoices();
 
-    worker.current = new Worker(
-      new URL("../lib/text-to-speech/worker.js", import.meta.url),
-      {
-        type: "module",
-      }
-    );
+    const aiWorker = createAiWorker<"text-to-speech">();
+    worker.current = aiWorker;
 
-    worker.current.onmessage = (e) => {
-      const { type, ...data } = e.data;
-      switch (type) {
+    const stopListening = aiWorker.listen((message) => {
+      switch (message.status) {
+        case "loading":
+          setProgress({ message: message.message, percentage: 0 });
+          break;
         case "progress":
-          if (
-            typeof data.loaded === "number" &&
-            typeof data.total === "number"
-          ) {
-            setProgress((prev) => {
-              const files = { ...prev.files };
-              const oldFile = files[data.file] || { loaded: 0, total: 0 };
-
-              const totalSize = prev.totalSize - oldFile.total + data.total;
-              const totalLoaded =
-                prev.totalLoaded - oldFile.loaded + data.loaded;
-
-              files[data.file] = { loaded: data.loaded, total: data.total };
-
-              return {
-                ...prev,
-                files,
-                totalLoaded,
-                totalSize,
-                percentage: totalSize > 0 ? (totalLoaded / totalSize) * 100 : 0,
-                currentFile: data.file,
-                status: data.status,
-                model: data.model,
-              };
-            });
-          } else {
-            setProgress((prev) => ({
-              ...prev,
-              currentFile: data.file,
-              status: data.status,
-              model: data.model,
-            }));
-          }
+          setProgress(message);
           break;
         case "ready":
           setModelStatus("ready");
-          setProgress((prev) => ({ ...prev, status: "ready" }));
           break;
-        case "result":
+        case "complete":
           setIsPlaying(true);
-          setAudioData(data.speech.audio);
-          playAudio(data.speech.audio);
+          setAudioData(message.result.audio);
+          playAudio(message.result.audio, message.result.sampling_rate);
+          break;
+        case "error":
+          setModelError(message.error);
+          setIsPlaying(false);
+          setModelStatus((prev) => (prev === "loading" ? "unloaded" : prev));
           break;
       }
-    };
+    });
 
     return () => {
       window.speechSynthesis.onvoiceschanged = null;
       window.speechSynthesis.cancel();
-      worker.current?.terminate();
+      stopListening();
+      aiWorker.terminate();
+      worker.current = null;
     };
   }, []);
 
@@ -193,13 +161,15 @@ function RouteComponent() {
     setSource(newSource);
     if (newSource === "model" && modelStatus === "unloaded") {
       setModelStatus("loading");
-      worker.current?.postMessage({ type: "init" });
+      setModelError(null);
+      worker.current?.send({ task: "text-to-speech", type: "load", data: {} });
     }
   };
 
-  const playAudio = (audioData: Float32Array) => {
-    if (!audioContextRef.current) {
-      audioContextRef.current = new AudioContext({ sampleRate: 16000 });
+  const playAudio = (audioData: Float32Array, sampleRate: number) => {
+    if (audioContextRef.current?.sampleRate !== sampleRate) {
+      audioContextRef.current?.close();
+      audioContextRef.current = new AudioContext({ sampleRate });
     }
     const audioContext = audioContextRef.current;
     const buffer = audioContext.createBuffer(
@@ -233,10 +203,11 @@ function RouteComponent() {
       };
       window.speechSynthesis.speak(utterance);
     } else if (source === "model" && modelStatus === "ready") {
-      worker.current?.postMessage({
-        type: "generate",
-        text,
-        speaker_id: 0,
+      setModelError(null);
+      worker.current?.send({
+        task: "text-to-speech",
+        type: "run",
+        data: { text },
       });
     }
   };
@@ -416,14 +387,17 @@ function RouteComponent() {
         {source === "model" && modelStatus === "loading" && (
           <div className="mt-4">
             <Progress
-              text={progress.status}
+              text={progress.message}
               percentage={progress.percentage}
-              total={progress.totalSize}
-              model={progress.model}
-              status={progress.status}
-              file={""}
+              model="Xenova/speecht5_tts"
             />
           </div>
+        )}
+
+        {source === "model" && modelError && (
+          <p className="mt-4 p-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
+            {modelError}
+          </p>
         )}
 
         <div className="flex justify-center gap-4 mt-4">

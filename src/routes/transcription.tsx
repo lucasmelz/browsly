@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { RequirementsTooltip } from "@/components/RequirementsTooltip";
+import { createAiWorker, type AiWorker } from "@/lib/ai/client";
 
 export const Route = createFileRoute("/transcription")({
   component: RouteComponent,
@@ -35,20 +36,6 @@ export const Route = createFileRoute("/transcription")({
 interface ProgressState {
   text: string;
   percentage: number;
-}
-
-interface WorkerMessage {
-  type: "progress" | "ready" | "processing" | "result" | "error";
-  text?: string;
-  error?: string;
-  percentage?: number;
-}
-
-interface WorkerRequest {
-  type: "init" | "translate";
-  audioData?: number[];
-  targetLanguage?: string;
-  modelName?: string;
 }
 
 type TranscriptionStatus =
@@ -202,7 +189,7 @@ const requirements = [
 
 function RouteComponent() {
   // Refs with proper types
-  const workerRef = useRef<Worker | null>(null);
+  const workerRef = useRef<AiWorker<"transcription"> | null>(null);
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
@@ -218,9 +205,6 @@ function RouteComponent() {
   const [targetLanguage, setTargetLanguage] = useState<string>("en");
   const [selectedModel, setSelectedModel] = useState<string>(
     "Xenova/whisper-base"
-  );
-  const [currentLoadedModel, setCurrentLoadedModel] = useState<string | null>(
-    null
   );
   const [progress, setProgress] = useState<ProgressState>({
     text: "",
@@ -253,90 +237,43 @@ function RouteComponent() {
     }
   }, []);
 
-  // Initialize worker and load initial model
+  // Start the worker when the page mounts and stop it when it unmounts.
   useEffect(() => {
-    const initializeWorker = (): void => {
-      try {
-        // Initialize worker using proper module import
-        workerRef.current ??= new Worker(
-          new URL("../lib/transcription/worker", import.meta.url),
-          {
-            type: "module",
-          }
-        );
+    const aiWorker = createAiWorker<"transcription">();
+    workerRef.current = aiWorker;
 
-        // Set up worker message handler with proper typing
-        workerRef.current.onmessage = (e: MessageEvent<WorkerMessage>) => {
-          const { type, text, error, percentage } = e.data;
-
-          switch (type) {
-            case "progress":
-              console.log(percentage);
-              if (text !== undefined && percentage !== undefined) {
-                setProgress({ text, percentage });
-              }
-              break;
-            case "ready":
-              setIsLoading(false);
-              setStatus("ready");
-              setError(null);
-              setCurrentLoadedModel(selectedModel);
-              break;
-            case "processing":
-              setStatus("processing");
-              break;
-            case "result":
-              setStatus("completed");
-              if (text !== undefined) {
-                setResult(text);
-              }
-              break;
-            case "error":
-              setStatus("error");
-              if (error !== undefined) {
-                setError(error);
-              }
-              setIsLoading(false);
-              console.error("Worker error:", error);
-              break;
-            default:
-              console.warn("Unknown worker message type:", type);
-          }
-        };
-
-        // Worker error handler
-        workerRef.current.onerror = (error: ErrorEvent) => {
-          const errorMessage = `Worker error: ${error.message}`;
-          setError(errorMessage);
-          setStatus("error");
+    const stopListening = aiWorker.listen((message) => {
+      switch (message.status) {
+        case "loading":
+          setProgress({ text: message.message, percentage: 0 });
+          break;
+        case "progress":
+          setProgress({ text: message.message, percentage: message.percentage });
+          break;
+        case "ready":
           setIsLoading(false);
-          console.error("Worker error event:", error);
-        };
-
-        // Initialize the worker with selected model
-        const initMessage: WorkerRequest = {
-          type: "init",
-          modelName: selectedModel,
-        };
-        workerRef.current.postMessage(initMessage);
-      } catch (err) {
-        const errorMessage =
-          err instanceof Error ? err.message : "Unknown initialization error";
-        setError(`Failed to initialize: ${errorMessage}`);
-        setStatus("error");
-        setIsLoading(false);
-        console.error("Worker initialization error:", err);
+          setStatus("ready");
+          setError(null);
+          break;
+        case "running":
+          setStatus("processing");
+          break;
+        case "complete":
+          setStatus("completed");
+          setResult(message.result.text);
+          break;
+        case "error":
+          setStatus("error");
+          setError(message.error);
+          setIsLoading(false);
+          break;
       }
-    };
+    });
 
-    initializeWorker();
-
-    // Cleanup function
     return () => {
-      if (workerRef.current) {
-        workerRef.current.terminate();
-        workerRef.current = null;
-      }
+      stopListening();
+      aiWorker.terminate();
+      workerRef.current = null;
       if (animationFrameRef.current) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
@@ -345,35 +282,26 @@ function RouteComponent() {
         currentAudioRef.current.pause();
         currentAudioRef.current = null;
       }
-      // Clear duration interval on component unmount
       if (durationIntervalRef.current) {
         clearInterval(durationIntervalRef.current);
         durationIntervalRef.current = null;
       }
       cleanupRecording();
     };
-  }, [cleanupRecording, selectedModel]);
+  }, [cleanupRecording]);
 
-  // Handle model changes
+  // Load the selected model, on mount and whenever the choice changes.
   useEffect(() => {
-    // Only reload if we have a worker and the model actually changed
-    if (
-      workerRef.current &&
-      currentLoadedModel &&
-      selectedModel !== currentLoadedModel
-    ) {
-      setIsLoading(true);
-      setStatus("initializing");
-      setError(null);
-      setProgress({ text: "", percentage: 0 });
-
-      const initMessage: WorkerRequest = {
-        type: "init",
-        modelName: selectedModel,
-      };
-      workerRef.current.postMessage(initMessage);
-    }
-  }, [selectedModel, currentLoadedModel]);
+    setIsLoading(true);
+    setStatus("initializing");
+    setError(null);
+    setProgress({ text: "", percentage: 0 });
+    workerRef.current?.send({
+      task: "transcription",
+      type: "load",
+      data: { model: selectedModel },
+    });
+  }, [selectedModel]);
 
   // Audio level monitoring with proper typing
   const updateAudioLevel = useCallback((): void => {
@@ -480,13 +408,14 @@ function RouteComponent() {
       const audioUrl = URL.createObjectURL(file);
       setCurrentAudio(audioUrl);
 
-      const transcribeMessage: WorkerRequest = {
-        type: "translate",
-        audioData: Array.from(audioData),
-        targetLanguage: targetLanguage === "auto" ? undefined : targetLanguage,
-      };
-
-      workerRef.current.postMessage(transcribeMessage);
+      workerRef.current.send({
+        task: "transcription",
+        type: "run",
+        data: {
+          audio: audioData,
+          language: targetLanguage === "auto" ? undefined : targetLanguage,
+        },
+      });
     } catch (err) {
       const errorMessage =
         err instanceof Error ? err.message : "File processing failed";
@@ -551,15 +480,14 @@ function RouteComponent() {
 
           setStatus("processing");
 
-          if (workerRef.current) {
-            const transcribeMessage: WorkerRequest = {
-              type: "translate",
-              audioData: Array.from(audioData),
-              targetLanguage:
-                targetLanguage === "auto" ? undefined : targetLanguage,
-            };
-            workerRef.current.postMessage(transcribeMessage);
-          }
+          workerRef.current?.send({
+            task: "transcription",
+            type: "run",
+            data: {
+              audio: audioData,
+              language: targetLanguage === "auto" ? undefined : targetLanguage,
+            },
+          });
         } catch (err) {
           const errorMessage =
             err instanceof Error ? err.message : "Recording processing failed";
