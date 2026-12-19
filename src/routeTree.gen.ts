@@ -14,6 +14,7 @@ import { Route as TextToSpeechRouteImport } from './routes/text-to-speech'
 import { Route as SummarizePdfRouteImport } from './routes/summarize-pdf'
 import { Route as SpeechToTextRouteImport } from './routes/speech-to-text'
 import { Route as LiveTranslationRouteImport } from './routes/live-translation'
+import { Route as ImageGenerationRouteImport } from './routes/image-generation'
 import { Route as CaptioningRouteImport } from './routes/captioning'
 import { Route as IndexRouteImport } from './routes/index'
 
@@ -42,6 +43,11 @@ const LiveTranslationRoute = LiveTranslationRouteImport.update({
   path: '/live-translation',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ImageGenerationRoute = ImageGenerationRouteImport.update({
+  id: '/image-generation',
+  path: '/image-generation',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CaptioningRoute = CaptioningRouteImport.update({
   id: '/captioning',
   path: '/captioning',
@@ -56,6 +62,7 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/captioning': typeof CaptioningRoute
+  '/image-generation': typeof ImageGenerationRoute
   '/live-translation': typeof LiveTranslationRoute
   '/speech-to-text': typeof SpeechToTextRoute
   '/summarize-pdf': typeof SummarizePdfRoute
@@ -65,6 +72,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/captioning': typeof CaptioningRoute
+  '/image-generation': typeof ImageGenerationRoute
   '/live-translation': typeof LiveTranslationRoute
   '/speech-to-text': typeof SpeechToTextRoute
   '/summarize-pdf': typeof SummarizePdfRoute
@@ -75,6 +83,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/captioning': typeof CaptioningRoute
+  '/image-generation': typeof ImageGenerationRoute
   '/live-translation': typeof LiveTranslationRoute
   '/speech-to-text': typeof SpeechToTextRoute
   '/summarize-pdf': typeof SummarizePdfRoute
@@ -86,6 +95,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/captioning'
+    | '/image-generation'
     | '/live-translation'
     | '/speech-to-text'
     | '/summarize-pdf'
@@ -95,6 +105,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/captioning'
+    | '/image-generation'
     | '/live-translation'
     | '/speech-to-text'
     | '/summarize-pdf'
@@ -104,6 +115,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/captioning'
+    | '/image-generation'
     | '/live-translation'
     | '/speech-to-text'
     | '/summarize-pdf'
@@ -114,6 +126,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   CaptioningRoute: typeof CaptioningRoute
+  ImageGenerationRoute: typeof ImageGenerationRoute
   LiveTranslationRoute: typeof LiveTranslationRoute
   SpeechToTextRoute: typeof SpeechToTextRoute
   SummarizePdfRoute: typeof SummarizePdfRoute
@@ -158,6 +171,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LiveTranslationRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/image-generation': {
+      id: '/image-generation'
+      path: '/image-generation'
+      fullPath: '/image-generation'
+      preLoaderRoute: typeof ImageGenerationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/captioning': {
       id: '/captioning'
       path: '/captioning'
@@ -178,6 +198,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   CaptioningRoute: CaptioningRoute,
+  ImageGenerationRoute: ImageGenerationRoute,
   LiveTranslationRoute: LiveTranslationRoute,
   SpeechToTextRoute: SpeechToTextRoute,
   SummarizePdfRoute: SummarizePdfRoute,

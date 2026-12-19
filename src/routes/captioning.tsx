@@ -102,7 +102,7 @@ function RouteComponent() {
 
   // Start the worker when the page mounts and stop it when it unmounts.
   useEffect(() => {
-    const aiWorker = createAiWorker<"captioning">();
+    const aiWorker = createAiWorker("captioning");
     worker.current = aiWorker;
 
     const stopListening = aiWorker.listen((message) => {

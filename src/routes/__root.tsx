@@ -1,7 +1,7 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import '../App.css';
-import { Home, MicVocalIcon, SpeechIcon, Subtitles, SquareChartGanttIcon, ScrollText, FileText } from "lucide-react"
+import { Home, MicVocalIcon, SpeechIcon, Subtitles, SquareChartGanttIcon, ScrollText, FileText, ImagePlus } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -54,6 +54,11 @@ const items = [
     title: "PDF Summarizer",
     url: "/summarize-pdf",
     icon: FileText,
+  },
+  {
+    title: "Image Generation",
+    url: "/image-generation",
+    icon: ImagePlus,
   },
 ]
 

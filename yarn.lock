@@ -663,10 +663,36 @@
   resolved "https://registry.yarnpkg.com/@floating-ui/utils/-/utils-0.2.9.tgz#50dea3616bc8191fb8e112283b49eaff03e78429"
   integrity sha512-MDWhGtE+eHw5JW7lq4qhc5yRLS11ERl1c7Z6Xd0a58DozHES6EnNNwUWbMiG4J9Cgj053Bhk8zvlhFYKVhULwg==
 
+"@huggingface/diffusers@0.0.1-preview.2":
+  version "0.0.1-preview.2"
+  resolved "https://registry.yarnpkg.com/@huggingface/diffusers/-/diffusers-0.0.1-preview.2.tgz#de7b86e66fe3d217d1b5d55d9c93427b58fd356e"
+  integrity sha512-47wWgBTx4LIGqMtceRUbrNtuYIZdabgpX1PklZ0UZcnSdO315Ta3O6TJ00puvpDJ8vZkxF0lkzGh2OWRQNaStQ==
+  dependencies:
+    "@huggingface/jinja" "0.5.13"
+    "@huggingface/kernels" "0.0.1-preview.5"
+    "@huggingface/tokenizers" "0.2.0"
+
+"@huggingface/jinja@0.5.13":
+  version "0.5.13"
+  resolved "https://registry.yarnpkg.com/@huggingface/jinja/-/jinja-0.5.13.tgz#57b64e2172eaed4bee2cb74230832047d539a08d"
+  integrity sha512-jM17MqFily1iyT/1LD3r5w8/CZiyapVB0+7vOw48PfVtzyKsXStmHE4jVTyDAD05Tqv3un1xrS9ILUU1ugQAYQ==
+
 "@huggingface/jinja@^0.4.1":
   version "0.4.1"
   resolved "https://registry.yarnpkg.com/@huggingface/jinja/-/jinja-0.4.1.tgz#a71deab443c4badb6498d28e784ea1cd5eb369e2"
   integrity sha512-3WXbMFaPkk03LRCM0z0sylmn8ddDm4ubjU7X+Hg4M2GOuMklwoGAFXp9V2keq7vltoB/c7McE5aHUVVddAewsw==
+
+"@huggingface/kernels@0.0.1-preview.5":
+  version "0.0.1-preview.5"
+  resolved "https://registry.yarnpkg.com/@huggingface/kernels/-/kernels-0.0.1-preview.5.tgz#473cedfeb482e9e082bbdb2ea00460f82c24d6b1"
+  integrity sha512-5M/ta6gIK8A5WpWYkRmnZyan9SFvut5jofREyZMllz2z+USZl7JoDIO3aGsQVIkZGtZakCi+eAsz0TsKsDjtdA==
+  dependencies:
+    "@huggingface/jinja" "0.5.13"
+
+"@huggingface/tokenizers@0.2.0":
+  version "0.2.0"
+  resolved "https://registry.yarnpkg.com/@huggingface/tokenizers/-/tokenizers-0.2.0.tgz#3913cd936b6e5cbc24e20d0c81dc3ec0f97b8eb0"
+  integrity sha512-LidMHe1FpcSYH4vcSjXooda34pC0M8m1gmDOv7SQi6Iv+ib1zX7J3sHBCC9/3FPCkn2k1b55FneVqMRxrr99pg==
 
 "@huggingface/transformers@^3.5.2":
   version "3.5.2"

@@ -239,7 +239,7 @@ function RouteComponent() {
 
   // Start the worker when the page mounts and stop it when it unmounts.
   useEffect(() => {
-    const aiWorker = createAiWorker<"transcription">();
+    const aiWorker = createAiWorker("transcription");
     workerRef.current = aiWorker;
 
     const stopListening = aiWorker.listen((message) => {

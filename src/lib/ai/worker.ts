@@ -7,10 +7,10 @@ import { DownloadProgress } from "./download-progress";
 import type {
   AiRequest,
   AiResponse,
-  AiTask,
   CaptioningResult,
   Device,
   TaskTypes,
+  TransformersTask,
 } from "./protocol";
 
 env.allowLocalModels = false; // Always fetch models from the Hugging Face Hub.
@@ -29,10 +29,13 @@ function post(message: AiResponse, transfer: Transferable[] = []) {
 }
 
 // One loaded model per task. Asking for a different model replaces it.
-const loaded = new Map<AiTask, { key: string; runner: Promise<Runner> }>();
+const loaded = new Map<
+  TransformersTask,
+  { key: string; runner: Promise<Runner> }
+>();
 
 async function loadPipeline(
-  task: AiTask,
+  task: TransformersTask,
   pipelineTask: PipelineTask,
   model: string,
   options: PipelineOptions = {}
@@ -64,7 +67,7 @@ async function loadPipeline(
   }
 }
 
-function runnerFor(task: AiTask): Promise<Runner> {
+function runnerFor(task: TransformersTask): Promise<Runner> {
   const entry = loaded.get(task);
   if (!entry) throw new Error("The model isn't loaded yet.");
   return entry.runner;
@@ -187,35 +190,38 @@ const handlers = {
   "text-to-speech": textToSpeech,
 } as const;
 
-self.addEventListener("message", async (event: MessageEvent<AiRequest>) => {
-  const request = event.data;
-  try {
-    if (request.type === "load") {
-      // Each handler's data type matches its task; TypeScript can't follow
-      // that through the lookup, hence the cast.
-      await (handlers[request.task].load as (data: unknown) => Promise<void>)(
-        request.data
-      );
-      post({ status: "ready" });
-    } else {
-      const start = performance.now();
-      const result = (await (
-        handlers[request.task].run as (data: unknown) => Promise<unknown>
-      )(request.data)) as TaskTypes[AiTask]["result"];
-      const transfer =
-        "audio" in result && result.audio instanceof Float32Array
-          ? [result.audio.buffer]
-          : [];
-      post(
-        { status: "complete", result, time: performance.now() - start },
-        transfer
-      );
+self.addEventListener(
+  "message",
+  async (event: MessageEvent<AiRequest<TransformersTask>>) => {
+    const request = event.data;
+    try {
+      if (request.type === "load") {
+        // Each handler's data type matches its task; TypeScript can't follow
+        // that through the lookup, hence the cast.
+        await (handlers[request.task].load as (data: unknown) => Promise<void>)(
+          request.data
+        );
+        post({ status: "ready" });
+      } else {
+        const start = performance.now();
+        const result = (await (
+          handlers[request.task].run as (data: unknown) => Promise<unknown>
+        )(request.data)) as TaskTypes[TransformersTask]["result"];
+        const transfer =
+          "audio" in result && result.audio instanceof Float32Array
+            ? [result.audio.buffer]
+            : [];
+        post(
+          { status: "complete", result, time: performance.now() - start },
+          transfer
+        );
+      }
+    } catch (error) {
+      console.error(error);
+      post({
+        status: "error",
+        error: error instanceof Error ? error.message : String(error),
+      });
     }
-  } catch (error) {
-    console.error(error);
-    post({
-      status: "error",
-      error: error instanceof Error ? error.message : String(error),
-    });
   }
-});
+);
