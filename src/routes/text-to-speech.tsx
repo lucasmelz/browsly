@@ -93,7 +93,7 @@ function RouteComponent() {
     window.speechSynthesis.onvoiceschanged = loadVoices;
     loadVoices();
 
-    const aiWorker = createAiWorker<"text-to-speech">();
+    const aiWorker = createAiWorker("text-to-speech");
     worker.current = aiWorker;
 
     const stopListening = aiWorker.listen((message) => {

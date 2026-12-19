@@ -1,7 +1,14 @@
-// Message protocol shared by the AI worker (src/lib/ai/worker.ts) and the
-// pages that use it. Every page sends an AiRequest and receives AiResponses.
+// Message protocol shared by the AI workers and the pages that use them.
+// Every page sends an AiRequest and receives AiResponses. The Transformers.js
+// tasks run in ./worker.ts; image generation runs in ./image-worker.ts.
 
-export type AiTask = "transcription" | "captioning" | "text-to-speech";
+/** Tasks that run on Transformers.js, in ./worker.ts. */
+export type TransformersTask =
+  | "transcription"
+  | "captioning"
+  | "text-to-speech";
+
+export type AiTask = TransformersTask | "image-generation";
 
 export type Device = "webgpu" | "wasm";
 
@@ -42,6 +49,30 @@ export interface TaskTypes {
     run: { text: string };
     result: { audio: Float32Array; sampling_rate: number };
   };
+  "image-generation": {
+    load: { model: string };
+    run: ImageGenerationRequest;
+    result: GeneratedImage;
+  };
+}
+
+export interface ImageGenerationRequest {
+  prompt: string;
+  /** Pixels; the model rounds each side down to a multiple of 16. */
+  width: number;
+  height: number;
+  steps: number;
+  seed: number;
+}
+
+export interface GeneratedImage extends ImageGenerationRequest {
+  /**
+   * The image as PNG bytes. Not a Blob: while a model of several gigabytes
+   * is loaded, the browser's Blob storage can be full, and a Blob made then
+   * fails to load (ERR_BLOB_OUT_OF_MEMORY).
+   */
+  png: Uint8Array;
+  model: string;
 }
 
 export type AiRequest<T extends AiTask = AiTask> = {
@@ -57,7 +88,7 @@ export type AiResponse<T extends AiTask = AiTask> =
   | { status: "progress"; message: string; percentage: number }
   /** The model is loaded and accepts "run" requests. */
   | { status: "ready" }
-  /** A "run" request has started. */
-  | { status: "running"; message: string }
+  /** A "run" request is under way; `percentage` when the task can tell. */
+  | { status: "running"; message: string; percentage?: number }
   | { status: "complete"; result: TaskTypes[T]["result"]; time: number }
   | { status: "error"; error: string };

@@ -6,7 +6,8 @@ import {
   SpeechIcon,
   SquareChartGanttIcon,
   Subtitles,
-  FileText
+  FileText,
+  ImagePlus,
 } from "lucide-react";
 
 export const Route = createFileRoute("/")({
@@ -50,6 +51,12 @@ const features = [
     description:
       "Get a summary of a PDF choosing between different summary types, formats and length.",
   },
+  {
+    icon: <ImagePlus className="h-12 w-12 text-teal-500" />,
+    title: "Image Generation",
+    description:
+      "Describe an image and watch it come to life, generated on your own GPU by the Bonsai Image model.",
+  },
 ];
 
 function Index() {
@@ -69,8 +76,9 @@ function Index() {
             <p className="text-lg leading-relaxed">
               Browsly is a web application that brings the power of modern AI
               directly to your browser. We use native browser APIs and
-              cutting-edge libraries like Transformers.js to provide a suite of
-              powerful tools without compromising your privacy.
+              cutting-edge libraries like Transformers.js and Diffusers.js to
+              provide a suite of powerful tools without compromising your
+              privacy.
             </p>
           </div>
         </div>
@@ -100,7 +108,7 @@ function Index() {
           {features.map((feature) => (
             <div
               key={feature.title}
-              className="p-6 rounded-lg flex flex-col items-center text-center"
+              className="p-6 rounded-lg flex flex-col items-center text-center md:odd:last:col-span-2 md:odd:last:w-1/2 md:odd:last:justify-self-center"
             >
               {feature.icon}
               <h3 className="text-2xl font-semibold my-4">{feature.title}</h3>

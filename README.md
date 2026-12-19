@@ -12,6 +12,7 @@ Available exclusively on desktop platforms (Windows, macOS, Linux).
 - **Text-to-Speech**: Transform text inputs into natural-sounding speech.
 - **PDF Summarization**: Automatically parse and generate summaries from large PDF documents without leaving your browser.
 - **Image Captioning & Subtitles Generation**: Describe images and automatically generate subtitles using in-browser AI.
+- **Image Generation**: Create images from a text prompt with the Bonsai Image model, running on your own GPU.
 
 ## 🛠️ Technology Stack
 
@@ -19,6 +20,7 @@ Available exclusively on desktop platforms (Windows, macOS, Linux).
 - **Routing**: [@tanstack/react-router](https://tanstack.com/router)
 - **State Management**: [@tanstack/react-query](https://tanstack.com/query)
 - **AI / ML Engine**: [@huggingface/transformers (Transformers.js)](https://huggingface.co/docs/transformers.js/index)
+- **Image Generation**: [@huggingface/diffusers (Diffusers.js)](https://www.npmjs.com/package/@huggingface/diffusers) with [Bonsai Image 4B](https://huggingface.co/prism-ml/bonsai-image-ternary-4B-mlx-2bit) on WebGPU
 - **Styling**: [Tailwind CSS](https://tailwindcss.com/) + [Shadcn UI](https://ui.shadcn.com/) + [Radix UI](https://www.radix-ui.com/)
 - **PDF Processing**: `react-pdftotext`
 
