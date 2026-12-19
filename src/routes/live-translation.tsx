@@ -24,7 +24,7 @@ declare global {
       availability(options: {
         sourceLanguage: string;
         targetLanguage: string;
-      }): Promise<{ state: "available" | "unavailable" | "downloading" | "downloadable" }>;
+      }): Promise<"available" | "unavailable" | "downloading" | "downloadable">;
 
       create(options: {
         sourceLanguage: string;
@@ -130,13 +130,17 @@ const requirements = [
   },
   {
     type: "Platform",
-    description: "Desktop platforms only (Windows, macOS, Linux).",
+    description: "Desktop: Windows, macOS, Linux or ChromeOS.",
   },
-  
   {
     type: "Hardware",
     description:
-      "Requires a microphone, minimum pf 22 GB free disk space and 4+ GB VRAM.",
+      "A microphone.",
+  },
+  {
+    type: "Network",
+    description:
+      "An internet connection to download each language pack the first time you use a language pair.",
   },
 ];
 
@@ -242,7 +246,10 @@ function RouteComponent() {
     setIsLoading(true);
     setError("");
     setIsTranslatorReady(false);
-    
+    // Drop any translator for the previous language pair so an unsupported
+    // pair can't silently reuse it.
+    translatorRef.current = null;
+
     const sourceCode = getShortLangCode(source.code);
     const targetCode = getShortLangCode(target.code);
 
@@ -252,7 +259,7 @@ function RouteComponent() {
         targetLanguage: targetCode,
       });
 
-      if (availability.state === "unavailable") {
+      if (availability === "unavailable") {
         setError(`Translation from ${source.name} to ${target.name} is not supported.`);
         setIsLoading(false);
         return;

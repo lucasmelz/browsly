@@ -9,14 +9,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { createAiWorker, type AiWorker } from "@/lib/ai/client";
+import type { CaptioningResult, Device } from "@/lib/ai/protocol";
 import { downloadSRT } from "@/utils/format-srt";
 import { titleCase } from "@/utils/title-case";
 import { DropdownMenuTrigger } from "@radix-ui/react-dropdown-menu";
 import { createFileRoute } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-
-// Import SRT utility functions
 
 export const Route = createFileRoute("/captioning")({
   component: RouteComponent,
@@ -65,20 +65,20 @@ const requirements = [
   },
 ];
 
-interface ProgressItem {
-  file: string;
-  progress: number;
-  total: number;
-}
-
 function RouteComponent() {
   // Create a reference to the worker object.
-  const worker = useRef<Worker | null>(null);
+  const worker = useRef<AiWorker<"captioning"> | null>(null);
 
   // Model loading and progress
-  const [status, setStatus] = useState<string | null>(null);
+  const [status, setStatus] = useState<
+    "loading" | "ready" | "running" | null
+  >(null);
   const [loadingMessage, setLoadingMessage] = useState("");
-  const [progressItems, setProgressItems] = useState<ProgressItem[]>([]);
+  const [progress, setProgress] = useState<{
+    message: string;
+    percentage: number;
+  } | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const mediaInputRef = useRef<{ setMediaTime: (time: number) => void; } | null>(null);
   const [audio, setAudio] = useState<Float32Array | null>(null);
@@ -86,14 +86,13 @@ function RouteComponent() {
   // Language and task settings
   const [sourceLanguage, setSourceLanguage] = useState("en");
   const [targetLanguage, setTargetLanguage] = useState("en");
-  const [task, setTask] = useState("transcribe"); // "transcribe" or "translate"
+  const [task, setTask] = useState<"transcribe" | "translate">("transcribe");
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [result, setResult] = useState<any>(null);
+  const [result, setResult] = useState<CaptioningResult | null>(null);
   const [time, setTime] = useState<number | null>(null);
   const [currentTime, setCurrentTime] = useState(0);
 
-  const [device, setDevice] = useState("webgpu"); // Try use WebGPU first
+  const [device, setDevice] = useState<Device>("webgpu"); // Try use WebGPU first
 
   useEffect(() => {
     hasWebGPU().then((result) => {
@@ -101,77 +100,60 @@ function RouteComponent() {
     });
   }, []);
 
-  // We use the `useEffect` hook to setup the worker as soon as the `App` component is mounted.
+  // Start the worker when the page mounts and stop it when it unmounts.
   useEffect(() => {
-    // Create the worker if it does not yet exist.
-    worker.current ??=
-      new Worker(new URL("../lib/captioning/worker.js", import.meta.url), {
-        type: "module",
-      });
+    const aiWorker = createAiWorker<"captioning">();
+    worker.current = aiWorker;
 
-    // Create a callback function for messages from the worker thread.
-    const onMessageReceived = (e: MessageEvent) => {
-      switch (e.data.status) {
+    const stopListening = aiWorker.listen((message) => {
+      switch (message.status) {
         case "loading":
-          // Model file start load: add a new progress item to the list.
           setStatus("loading");
-          setLoadingMessage(e.data.data);
+          setLoadingMessage(message.message);
+          setProgress(null);
           break;
-
-        case "initiate":
-          setProgressItems((prev) => [...prev, e.data]);
-          break;
-
         case "progress":
-          // Model file progress: update one of the progress items.
-          setProgressItems((prev) =>
-            prev.map((item) => {
-              if (item.file === e.data.file) {
-                return { ...item, ...e.data };
-              }
-              return item;
-            })
-          );
+          setProgress(message);
           break;
-
-        case "done":
-          // Model file loaded: remove the progress item from the list.
-          setProgressItems((prev) =>
-            prev.filter((item) => item.file !== e.data.file)
-          );
-          break;
-
         case "ready":
-          // Pipeline ready: the worker is ready to accept messages.
+          setStatus("ready");
+          setProgress(null);
+          break;
+        case "running":
+          setStatus("running");
+          break;
+        case "complete":
+          setResult(message.result);
+          setTime(message.time);
           setStatus("ready");
           break;
-
-        case "complete":
-          setResult(e.data.result);
-          setTime(e.data.time);
-          setStatus("ready");
+        case "error":
+          setError(message.error);
+          // A failed load can be retried; a failed run leaves the model loaded.
+          setStatus((prev) => (prev === "loading" ? null : "ready"));
+          setProgress(null);
           break;
       }
-    };
+    });
 
-    // Attach the callback function as an event listener.
-    worker.current.addEventListener("message", onMessageReceived);
-
-    // Define a cleanup function for when the component is unmounted.
     return () => {
-      worker.current?.removeEventListener("message", onMessageReceived);
+      stopListening();
+      aiWorker.terminate();
+      worker.current = null;
     };
   }, []);
 
   const handleClick = useCallback(() => {
     setResult(null);
     setTime(null);
+    setError(null);
     if (status === null) {
       setStatus("loading");
-      worker.current?.postMessage({ type: "load", data: { device } });
-    } else {
+      worker.current?.send({ task: "captioning", type: "load", data: { device } });
+    } else if (audio) {
       setStatus("running");
-      worker.current?.postMessage({
+      worker.current?.send({
+        task: "captioning",
         type: "run",
         data: {
           audio,
@@ -218,15 +200,19 @@ function RouteComponent() {
             {status === "loading" && (
               <div className="w-[500px] my-2">
                 <p className="text-center mb-2 text-md">{loadingMessage}</p>
-                {progressItems.map(({ file, progress, total }, i) => (
+                {progress && (
                   <Progress
-                    key={i}
-                    text={file}
-                    percentage={progress}
-                    total={total}
+                    text={progress.message}
+                    percentage={progress.percentage}
                   />
-                ))}
+                )}
               </div>
+            )}
+
+            {error && (
+              <p className="w-full mb-2 p-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-md">
+                {error}
+              </p>
             )}
 
             {!audio && status !== "loading" && (

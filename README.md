@@ -48,6 +48,13 @@ Ensure you have Node.js and a package manager (`yarn`, `npm`, or `pnpm`) install
 
 4. The application will typically run at `http://localhost:5173`.
 
+## 🧪 Tests
+
+Unit tests use [Vitest](https://vitest.dev/):
+```sh
+yarn test
+```
+
 ## 📦 Build for Production
 
 To build the application for production, run:
@@ -62,4 +69,4 @@ Contributions, issues, and feature requests are always welcome! Feel free to rai
 
 ## 📝 License
 
-This project is open-source.
+Browsly is released under the [MIT License](LICENSE).

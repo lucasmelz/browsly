@@ -26,10 +26,6 @@ export default defineConfig({
   build: {
     target: 'esnext'
   },
-  optimizeDeps: {
-    // Force pre-bundle scribe.js-ocr
-    include: ['scribe.js-ocr']
-  },
   worker: {
     // Enable module workers
     format: 'es'
